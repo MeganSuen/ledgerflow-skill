@@ -12,19 +12,44 @@
       "new": 2,
       "unchanged": 1
     },
+    "identical_separate_files": {
+      "counts": {
+        "carried_forward": 0,
+        "changed": 0,
+        "new": 0,
+        "unchanged": 4
+      },
+      "inputs_unchanged": true,
+      "output_rows": 4,
+      "verified_cells": 40
+    },
     "negative_cases": [
       "wrong_review_id",
       "changed_source_after_review",
       "incomplete_decisions",
       "duplicate_record_id",
       "unsupported_formula",
-      "existing_output_unchanged"
+      "existing_output_unchanged",
+      "same_file_via_hard_link",
+      "mismatched_prior_provenance",
+      "two_sheet_submission_rejected"
     ],
+    "next_period": {
+      "counts": {
+        "carried_forward": 3,
+        "changed": 1,
+        "new": 1,
+        "unchanged": 1
+      },
+      "inputs_unchanged": true,
+      "output_rows": 6,
+      "verified_cells": 60
+    },
     "output_rows": 5,
     "seconds": {
-      "apply_and_reopen": 0.106,
+      "apply_and_reopen": 0.098,
       "independent_reopen": 0.003,
-      "inspect": 0.101
+      "inspect": 0.093
     },
     "verified_cells": 50
   },
@@ -38,9 +63,9 @@
     "negative_cases": [],
     "output_rows": 5001,
     "seconds": {
-      "apply_and_reopen": 0.632,
-      "independent_reopen": 0.134,
-      "inspect": 0.33
+      "apply_and_reopen": 0.62,
+      "independent_reopen": 0.139,
+      "inspect": 0.292
     },
     "verified_cells": 50010
   }

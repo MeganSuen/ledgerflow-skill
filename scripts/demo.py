@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime
 from pathlib import Path
+from shutil import copyfile
 import json
 import subprocess
 import sys
@@ -53,34 +54,109 @@ def run_cli(args, error=None):
     return json.loads(proc.stdout)
 
 
-def verify_demo(path, extras):
-    book = load_workbook(path, read_only=True, data_only=False)
+def verify_result(path, expected_ledger, expected_sources):
+    book = load_workbook(path, read_only=True)
     try:
-        ledger = list(book["Ledger"].values)[1:]
-        sources = list(book["Sources"].values)[1:]
-        expect = [
-            ("ST-100", "Packing tape", 14, 2.50, "=C2*D2", "Counted on shelf"),
-            ("ST-101", "Storage boxes", 8, 3.25, "=C3*D3", "Retain the prior count"),
-            ("ST-102", "Safety labels", 0, 1.75, "=C4*D4", None),
-            ("ST-103", "Workshop gloves", 6, 4.25, "=C5*D5", None),
-        ]
-        for index, (rid, name, qty, price, note) in enumerate(extras, 6):
-            expect.append((rid, name, qty, price, f"=C{index}*D{index}", note))
-        end_row = len(expect) + 2
-        expect.append(("ST-104", "Cable ties", 20, 0.15, f"=C{end_row}*D{end_row}", None))
-        expected_sources = [
-            ("ST-100", "submission", 4, "updated"),
-            ("ST-101", "baseline", 3, "kept"),
-            ("ST-102", "baseline", 4, "carried_forward"),
-            ("ST-103", "baseline", 5, "unchanged"),
-        ]
-        expected_sources += [(r[0], "baseline", n, "unchanged") for n, r in enumerate(extras, 6)]
-        expected_sources.append(("ST-104", "submission", 2, "inserted"))
-        assert ledger == expect
-        assert sources == expected_sources
-        assert all(type(row[2]) is int and isinstance(row[4], str) for row in ledger)
+        assert book.sheetnames == ["Ledger", "Sources"]
+        rows = list(book["Ledger"].iter_rows(min_row=2))
+        assert [tuple(c.value for c in row) for row in rows] == expected_ledger
+        assert list(book["Sources"].values)[1:] == expected_sources
+        assert all(type(row[2].value) is int and row[4].data_type == "f" for row in rows)
     finally:
         book.close()
+
+
+def verify_demo(path, extras):
+    expect = [
+        ("ST-100", "Packing tape", 14, 2.50, "=C2*D2", "Counted on shelf"),
+        ("ST-101", "Storage boxes", 8, 3.25, "=C3*D3", "Retain the prior count"),
+        ("ST-102", "Safety labels", 0, 1.75, "=C4*D4", None),
+        ("ST-103", "Workshop gloves", 6, 4.25, "=C5*D5", None),
+    ]
+    for index, (rid, name, qty, price, note) in enumerate(extras, 6):
+        expect.append((rid, name, qty, price, f"=C{index}*D{index}", note))
+    end_row = len(expect) + 2
+    expect.append(("ST-104", "Cable ties", 20, 0.15, f"=C{end_row}*D{end_row}", None))
+    expected_sources = [
+        ("ST-100", "submission", 4, "updated"),
+        ("ST-101", "baseline", 3, "kept"),
+        ("ST-102", "baseline", 4, "carried_forward"),
+        ("ST-103", "baseline", 5, "unchanged"),
+    ]
+    expected_sources += [(r[0], "baseline", n, "unchanged") for n, r in enumerate(extras, 6)]
+    expected_sources.append(("ST-104", "submission", 2, "inserted"))
+    verify_result(path, expect, expected_sources)
+
+
+def extra_cycle(folder, baseline, submission, choices):
+    folder.mkdir()
+    review, decisions, output = (folder / name for name in ("review.json", "decisions.json", "clean.xlsx"))
+    original_bytes = {path: sha256(path.read_bytes()).hexdigest() for path in (baseline, submission)}
+    inspected = run_cli(["inspect", baseline, submission, "--review", review])
+    decisions.write_bytes(json_bytes(choices))
+    published = run_cli(["apply", baseline, submission, "--review", review, "--decisions", decisions,
+                         "--confirm", inspected["review_id"], "--output", output])
+    assert original_bytes == {path: sha256(path.read_bytes()).hexdigest() for path in original_bytes}
+    assert published["output_sha256"] == sha256(output.read_bytes()).hexdigest()
+    return output, {"counts": inspected["counts"], "output_rows": published["output_rows"],
+                    "verified_cells": published["verified_cells"], "inputs_unchanged": True}
+
+
+def verify_continuity(folder, baseline, prior_output, negatives):
+    current = folder / "next-submission.xlsx"
+    make_input(current, [
+        ("ST-106", "Shipping tags", 30, 0.20, None),
+        ("ST-100", "Packing tape", 18, 2.50, "Counted on shelf"),
+        ("ST-103", "Workshop gloves", 6, 4.25, None),
+    ])
+    output, continuation = extra_cycle(folder / "next-period", prior_output, current,
+                                       {"ST-100": "use_submission", "ST-106": "include"})
+    assert continuation["counts"] == {"unchanged": 1, "carried_forward": 3, "changed": 1, "new": 1}
+    assert continuation["output_rows"] == 6 and continuation["verified_cells"] == 60
+    verify_result(output, [
+        ("ST-100", "Packing tape", 18, 2.50, "=C2*D2", "Counted on shelf"),
+        ("ST-101", "Storage boxes", 8, 3.25, "=C3*D3", "Retain the prior count"),
+        ("ST-102", "Safety labels", 0, 1.75, "=C4*D4", None),
+        ("ST-103", "Workshop gloves", 6, 4.25, "=C5*D5", None),
+        ("ST-104", "Cable ties", 20, 0.15, "=C6*D6", None),
+        ("ST-106", "Shipping tags", 30, 0.20, "=C7*D7", None),
+    ], [
+        ("ST-100", "submission", 3, "updated"),
+        ("ST-101", "baseline", 3, "carried_forward"),
+        ("ST-102", "baseline", 4, "carried_forward"),
+        ("ST-103", "baseline", 5, "unchanged"),
+        ("ST-104", "baseline", 6, "carried_forward"),
+        ("ST-106", "submission", 2, "inserted"),
+    ])
+
+    identical = folder / "identical-submission.xlsx"
+    copyfile(baseline, identical)
+    assert not baseline.samefile(identical) and baseline.read_bytes() == identical.read_bytes()
+    output, no_changes = extra_cycle(folder / "no-change", baseline, identical, {})
+    assert no_changes["counts"] == {"unchanged": 4, "carried_forward": 0, "changed": 0, "new": 0}
+    assert no_changes["output_rows"] == 4 and no_changes["verified_cells"] == 40
+    assert json.loads((output.parent / "review.json").read_bytes())["differences"] == {}
+    verify_result(output, [(rid, name, qty, price, f"=C{n}*D{n}", note)
+                           for n, (rid, name, qty, price, note) in enumerate(BASELINE, 2)],
+                  [(r[0], "baseline", n, "unchanged") for n, r in enumerate(BASELINE, 2)])
+
+    alias = folder / "same-file-alias.xlsx"
+    alias.hardlink_to(baseline)
+    denied = folder / "unexpected-review.json"
+    run_cli(["inspect", baseline, alias, "--review", denied], "point to the same file")
+    negatives.append("same_file_via_hard_link")
+
+    book = load_workbook(prior_output)
+    book["Sources"]["A2"] = "Wrong record"
+    mismatched = folder / "mismatched-baseline.xlsx"
+    book.save(mismatched)
+    book.close()
+    run_cli(["inspect", mismatched, current, "--review", denied], "Sources sheet does not match Ledger")
+    negatives.append("mismatched_prior_provenance")
+    run_cli(["inspect", baseline, prior_output, "--review", denied], "Only the baseline may include")
+    negatives.append("two_sheet_submission_rejected")
+    assert not denied.exists()
+    return {"next_period": continuation, "identical_separate_files": no_changes}
 
 
 def main():
@@ -117,6 +193,7 @@ def main():
     assert published["output_sha256"] == sha256(output.read_bytes()).hexdigest()
     assert original_bytes == {path: sha256(path.read_bytes()).hexdigest() for path in original_bytes}
     negatives = []
+    continuity = {}
     if not extras:
         denied = folder / "must-not-exist.xlsx"
         run_cli([*apply[:-4], "--confirm", "wrong-review", "--output", denied], "stale, changed or unconfirmed")
@@ -147,10 +224,12 @@ def main():
         run_cli(apply, "File exists")
         assert published["output_sha256"] == sha256(output.read_bytes()).hexdigest()
         negatives.append("existing_output_unchanged")
+        continuity = verify_continuity(folder, baseline, output, negatives)
     result = {"counts": inspected["counts"], "output_rows": published["output_rows"],
               "verified_cells": published["verified_cells"], "negative_cases": negatives,
               "seconds": {label: round(value, 3) for label, value in (
                   ("inspect", inspect_seconds), ("apply_and_reopen", apply_seconds), ("independent_reopen", verify_seconds))}}
+    result.update(continuity)
     (folder / "validation.json").write_bytes(json_bytes(result))
     print(json_bytes(result).decode(), end="")
 

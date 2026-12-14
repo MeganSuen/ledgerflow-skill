@@ -20,6 +20,10 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 HEADERS = ("Record ID", "Description", "Quantity", "Unit Price", "Total", "Note")
 SOURCE_HEADERS = ("Record ID", "Workbook", "Source row", "Disposition")
+SOURCE_DISPOSITIONS = {
+    "baseline": {"unchanged", "carried_forward", "kept"},
+    "submission": {"updated", "inserted"},
+}
 MAX_ROWS = 20_000
 MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_EXPANDED_BYTES = 48 * 1024 * 1024
@@ -58,11 +62,11 @@ def read_limited(path):
     with path.open("rb") as stream:
         data = stream.read(MAX_FILE_BYTES + 1)
     if len(data) > MAX_FILE_BYTES:
-        raise ValueError(f"{path.name} exceeds the 8 MiB input limit.")
+        raise ValueError(f"{path.name} exceeds the 8 MiB file limit.")
     return data
 
 
-def source(path):
+def workbook_bytes(path):
     if path.suffix.lower() != ".xlsx":
         raise ValueError("Use an .xlsx input.")
     data = read_limited(path)
@@ -76,10 +80,35 @@ def source(path):
         if any("vbaproject" in name or name.startswith(("xl/externallinks/", "xl/embeddings/"))
                for name in names):
             raise ValueError("Macro projects, external links and embedded files are unsupported.")
+    return data
+
+
+def validate_prior_sources(sheet, records):
+    if (sheet.sheet_state != "visible" or sheet.merged_cells.ranges
+            or sheet.max_column != len(SOURCE_HEADERS) or sheet.max_row != len(records) + 1
+            or tuple(c.value for c in sheet[1]) != SOURCE_HEADERS):
+        raise ValueError("The baseline Sources sheet does not match the LedgerFlow layout.")
+    seen = set()
+    for index, (record, cells) in enumerate(zip(records.values(), sheet.iter_rows(min_row=2)), 2):
+        rid, origin, row, disposition = (cell.value for cell in cells)
+        if (record.row != index or rid != record.record_id or any(c.data_type in {"f", "e"} for c in cells)
+                or not isinstance(origin, str) or origin not in SOURCE_DISPOSITIONS
+                or not isinstance(disposition, str) or disposition not in SOURCE_DISPOSITIONS[origin]
+                or type(row) is not int or not 2 <= row <= MAX_ROWS + 1 or (origin, row) in seen):
+            raise ValueError(f"The baseline Sources sheet does not match Ledger on row {index}.")
+        seen.add((origin, row))
+
+
+def source(path, *, allow_clean_baseline=False):
+    data = workbook_bytes(path)
     book = load_workbook(BytesIO(data), keep_links=False)
     try:
-        if book.sheetnames != ["Ledger"] or book["Ledger"].sheet_state != "visible":
-            raise ValueError("The input must have one visible sheet named Ledger.")
+        names = book.sheetnames
+        clean = allow_clean_baseline and names == ["Ledger", "Sources"]
+        if (not clean and names != ["Ledger"]) or [ws.title for ws in book.worksheets] != names:
+            raise ValueError("Use a Ledger worksheet. Only the baseline may include LedgerFlow's Sources sheet.")
+        if book["Ledger"].sheet_state != "visible":
+            raise ValueError("The Ledger worksheet must be visible.")
         sheet = book["Ledger"]
         if sheet.merged_cells.ranges or sheet.max_column != len(HEADERS) or sheet.max_row > MAX_ROWS + 1:
             raise ValueError("Use the flat six-column layout within the documented row limit.")
@@ -108,16 +137,18 @@ def source(path):
             if cells[4].data_type != "f" or total != total_formula(index):
                 raise ValueError(f"Row {index} requires the supported row-local Total formula.")
             records[rid] = Record(index, rid, description, quantity, price, note)
+        if clean:
+            validate_prior_sources(book["Sources"], records)
         return digest(data), records
     finally:
         book.close()
 
 
 def compare(baseline, submission):
-    before_hash, before = source(baseline)
+    if baseline.samefile(submission):
+        raise ValueError("The baseline and submission point to the same file. Select two separate files.")
+    before_hash, before = source(baseline, allow_clean_baseline=True)
     after_hash, after = source(submission)
-    if before_hash == after_hash:
-        raise ValueError("Select two separate workbook versions.")
     counts = dict.fromkeys(("unchanged", "carried_forward", "changed", "new"), 0)
     differences = {}
     for rid in dict.fromkeys((*before, *after)):
@@ -226,8 +257,8 @@ def create_output(path, records):
     book.close()
 
 
-def verify_output(path, records):
-    book = load_workbook(path, read_only=True)
+def verify_output(data, records):
+    book = load_workbook(BytesIO(data), read_only=True)
     try:
         if book.sheetnames != ["Ledger", "Sources"]:
             raise ValueError("Workbook sheet verification failed.")
@@ -259,8 +290,9 @@ def apply(args, review, before, after):
     with TemporaryDirectory(dir=args.output.parent) as folder:
         temporary = Path(folder) / "candidate.xlsx"
         create_output(temporary, records)
-        checked = verify_output(temporary, records)
-        output_hash = digest(temporary.read_bytes())
+        data = workbook_bytes(temporary)
+        checked = verify_output(data, records)
+        output_hash = digest(data)
         os.link(temporary, args.output)
     return {"review_id": review["review_id"], "output_sha256": output_hash,
             "verified_cells": checked, "output_rows": len(records), "dispositions": counts}
