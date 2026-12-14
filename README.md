@@ -1,10 +1,16 @@
 # LedgerFlow — Monthly Ledger Reconciliation Skill
 
+[English](README.md) · [简体中文](README.zh-CN.md)
+
 ## Overview
 
 Compare a prior Excel ledger with this month's submission, review the differences in plain language, and publish a verified cumulative workbook. LedgerFlow is an independent example for everyday office records such as inventory or equipment registers.
 
-A monthly submission can omit a record that still belongs in the ledger. LedgerFlow carries those records forward. The reviewer decides which changes to accept, and the script applies those choices to the reviewed inputs and checks the saved workbook.
+### Motivation
+
+In financial institutions and other organizations with multi-level management structures, dedicated ledger systems and approval workflows cannot always keep pace with evolving business requirements. Headquarters and branch teams often rely on Excel for periodic reporting, review, and corrective feedback, resulting in substantial manual effort, inconsistent review standards, and risks to historical data integrity.
+
+Originally designed for office workflows in Tencent WorkBuddy, LedgerFlow explores how complex management requirements and domain expertise can be translated into a reusable Agent Skill. It enables non-technical staff to initiate tasks through natural language, combining human judgment with deterministic processing to improve reconciliation accuracy and support traceable corrective feedback and better reporting practices. This edition focuses on discrepancy review, historical record retention, and verified workbook generation with row-level provenance.
 
 Example request
 
