@@ -24,6 +24,7 @@ SOURCE_DISPOSITIONS = {
     "baseline": {"unchanged", "carried_forward", "kept"},
     "submission": {"updated", "inserted"},
 }
+REVIEW_FORMAT = 2
 MAX_ROWS = 20_000
 MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_EXPANDED_BYTES = 48 * 1024 * 1024
@@ -151,10 +152,12 @@ def compare(baseline, submission):
     after_hash, after = source(submission)
     counts = dict.fromkeys(("unchanged", "carried_forward", "changed", "new"), 0)
     differences = {}
+    carried_forward = []
     for rid in dict.fromkeys((*before, *after)):
         previous, current = before.get(rid), after.get(rid)
         if current is None:
             counts["carried_forward"] += 1
+            carried_forward.append({"record_id": rid, "description": previous.description, "baseline_row": previous.row})
             continue
         prior = previous.fields() if previous else {}
         delta = {field: {"baseline": prior.get(field), "submission": value}
@@ -164,12 +167,15 @@ def compare(baseline, submission):
         counts[kind] += 1
         if delta:
             differences[rid] = {
-                "kind": kind, "baseline_row": previous.row if previous else None,
+                "kind": kind,
+                "description": {"baseline": previous.description if previous else None,
+                                "submission": current.description},
+                "baseline_row": previous.row if previous else None,
                 "submission_row": current.row, "fields": delta,
                 "options": ["use_submission", "keep_baseline"] if previous else ["include", "skip"],
             }
-    review = {"format": 1, "input_sha256": {"baseline": before_hash, "submission": after_hash},
-              "counts": counts, "differences": differences}
+    review = {"format": REVIEW_FORMAT, "input_sha256": {"baseline": before_hash, "submission": after_hash},
+              "counts": counts, "differences": differences, "carried_forward": carried_forward}
     review["review_id"] = digest(json_bytes(review))
     return review, before, after
 
@@ -280,7 +286,10 @@ def verify_output(data, records):
 
 
 def apply(args, review, before, after):
-    if read_object(args.review) != review or args.confirm != review["review_id"]:
+    saved_review = read_object(args.review)
+    if saved_review.get("format") != REVIEW_FORMAT:
+        raise ValueError("Unsupported review format. Run inspect again and get approval for the current review.")
+    if json_bytes(saved_review) != json_bytes(review) or args.confirm != review["review_id"]:
         raise ValueError("The review is stale, changed or unconfirmed. Inspect the current inputs again.")
     if args.output.suffix.lower() != ".xlsx":
         raise ValueError("Use an .xlsx output path.")

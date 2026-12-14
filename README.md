@@ -4,6 +4,8 @@
 
 Compare a prior Excel ledger with this month's submission, review the differences in plain language, and publish a verified cumulative workbook. LedgerFlow is an independent example for everyday office records such as inventory or equipment registers.
 
+A monthly submission can omit a record that still belongs in the ledger. LedgerFlow carries those records forward. The reviewer decides which changes to accept, and the script applies those choices to the reviewed inputs and checks the saved workbook.
+
 Example request
 
 > Compare last month's clean stockroom ledger with this month's submission. Show me the changes and carry forward anything missing this month.
@@ -24,13 +26,13 @@ python3 -m venv .venv
 .venv/bin/python scripts/demo.py --out demo-output
 ```
 
-The small demo generates both inputs, applies sample decisions, checks a second month and a no-change month, and runs nine rejection checks. Reproduce the 5,000-row baseline run with a separate output directory.
+The small demo generates both inputs, applies sample decisions, checks a second month and a no-change month, and runs twelve rejection checks. Reproduce the 5,000-row baseline run with a separate output directory.
 
 ```sh
 .venv/bin/python scripts/demo.py --baseline-rows 5000 --out demo-output-scale
 ```
 
-Use a new output directory for each run. For your own ledgers, use the [input format and command guide](references/workflow.md). For agent use, place this directory under the skill location supported by your agent and ensure it can run Python and read your selected inputs. [Agent Skills specification](https://agentskills.io/specification)
+Use a new output directory for each run. For your own ledgers, use the [input format and command guide](references/workflow.md). For Codex CLI, copy `SKILL.md`, `scripts/reconcile.py`, and `references/workflow.md` into your project’s `.agents/skills/ledgerflow-skill/`, preserving the subdirectories. Start Codex in that project with the Python environment available and provide the two workbooks. [Codex skill discovery](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
 
 ## Capabilities
 
@@ -39,13 +41,15 @@ Use a new output directory for each run. For your own ledgers, use the [input fo
 - Reuse the clean workbook as the next month's baseline. Separate files with identical content produce a no-change review.
 - Translate a reviewer's natural-language decisions into explicit, per-record choices through the skill.
 - Bind export to the inspected inputs and review version. Reopen the workbook before publishing it to a new path.
-- Trace each output row to its original workbook and row. Rebuild and verify the supported row-local Total formulas.
+- Trace each output row to its source role, row number and disposition for the current cycle. Rebuild and verify the supported row-local Total formulas.
 
 ## How It Works
 
 1. **Inspect.** The script validates both workbooks, fingerprints them and writes a review with before-and-after fields and source rows.
 2. **Confirm.** The agent explains the changes and records the user's choices. A changed record can use the prior or current row. A new record can be included or skipped.
 3. **Publish.** The script re-reads both inputs, checks the review against the current comparison, applies the decisions, writes an XLSX, and reopens it to verify all output cells and source rows. The original workbooks remain intact.
+
+The `Sources` sheet covers one reconciliation cycle. Keep both input workbooks, the review, decisions and the output together if you need to trace a result later.
 
 ## Example
 
@@ -73,13 +77,15 @@ Tested locally on macOS arm64 with Python 3.12.16 and openpyxl 3.1.5. Cell count
 | No change with two separate identical files | 4 | 40 |
 | 5,000-row baseline | 5,001 | 50,010 |
 
-For the scale run, inspection took about 0.29 seconds and apply with reopen took about 0.62 seconds on the tested machine. The small demo also checks review and input mismatch, incomplete decisions, unsupported data, and refusal to overwrite an existing output. [Recorded runs](examples/validation.json)
+For the scale run, inspection took about 0.40 seconds and apply with reopen took about 0.84 seconds on the tested machine. The small demo also checks incomplete decisions, unsupported inputs, and refusal to overwrite an existing output. It verifies that altered record descriptions or carry-forward details, and older review files, cannot be used to export. [Recorded runs](examples/validation.json)
+
+Codex CLI 0.177.1 identified the project-local Skill, completed a natural-language review, clarified a request for a mixed row, and exported only after the test driver sent explicit approval. An independent reopen matched all 50 cells. [Agent validation](examples/agent-validation.md)
 
 ## Limitations
 
 Use the fixed six-column `Ledger` sheet and exact, case-sensitive IDs. The baseline can also be a LedgerFlow export with `Ledger` and `Sources`. The new export tracks the two inputs selected for the current cycle. Formula support is limited to the row's own Quantity × Unit Price. A spreadsheet application recalculates the formulas. Original styles, comments, formula caches and advanced workbook objects are outside the current scope.
 
-The limits are 20,000 data rows per input or output, 8 MiB per workbook or JSON file, and 48 MiB expanded per workbook, with up to 512 package members. Publishing requires a local filesystem with hard-link support. Use trusted XLSX files. Excel, WPS and agent-client integration are outside the recorded test coverage. The review ID checks version consistency. The agent obtains human approval, which the ID cannot independently authenticate.
+The limits are 20,000 data rows per input or output, 8 MiB per workbook or JSON file, and 48 MiB expanded per workbook, with up to 512 package members. Publishing requires a local filesystem with hard-link support. Use trusted XLSX files. Excel, WPS and other Agent clients are outside the recorded test coverage. The review ID checks version consistency. The agent obtains human approval, which the ID cannot independently authenticate.
 
 ## License
 

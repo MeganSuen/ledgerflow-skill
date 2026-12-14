@@ -32,7 +32,10 @@
       "existing_output_unchanged",
       "same_file_via_hard_link",
       "mismatched_prior_provenance",
-      "two_sheet_submission_rejected"
+      "two_sheet_submission_rejected",
+      "modified_record_description",
+      "modified_carry_forward_detail",
+      "previous_review_format"
     ],
     "next_period": {
       "counts": {
@@ -47,9 +50,9 @@
     },
     "output_rows": 5,
     "seconds": {
-      "apply_and_reopen": 0.098,
-      "independent_reopen": 0.003,
-      "inspect": 0.093
+      "apply_and_reopen": 0.134,
+      "independent_reopen": 0.004,
+      "inspect": 0.128
     },
     "verified_cells": 50
   },
@@ -63,9 +66,9 @@
     "negative_cases": [],
     "output_rows": 5001,
     "seconds": {
-      "apply_and_reopen": 0.62,
-      "independent_reopen": 0.139,
-      "inspect": 0.292
+      "apply_and_reopen": 0.842,
+      "independent_reopen": 0.194,
+      "inspect": 0.395
     },
     "verified_cells": 50010
   }

@@ -113,6 +113,12 @@ def verify_continuity(folder, baseline, prior_output, negatives):
                                        {"ST-100": "use_submission", "ST-106": "include"})
     assert continuation["counts"] == {"unchanged": 1, "carried_forward": 3, "changed": 1, "new": 1}
     assert continuation["output_rows"] == 6 and continuation["verified_cells"] == 60
+    next_review = json.loads((output.parent / "review.json").read_bytes())
+    assert next_review["carried_forward"] == [
+        {"record_id": "ST-101", "description": "Storage boxes", "baseline_row": 3},
+        {"record_id": "ST-102", "description": "Safety labels", "baseline_row": 4},
+        {"record_id": "ST-104", "description": "Cable ties", "baseline_row": 6},
+    ]
     verify_result(output, [
         ("ST-100", "Packing tape", 18, 2.50, "=C2*D2", "Counted on shelf"),
         ("ST-101", "Storage boxes", 8, 3.25, "=C3*D3", "Retain the prior count"),
@@ -135,7 +141,8 @@ def verify_continuity(folder, baseline, prior_output, negatives):
     output, no_changes = extra_cycle(folder / "no-change", baseline, identical, {})
     assert no_changes["counts"] == {"unchanged": 4, "carried_forward": 0, "changed": 0, "new": 0}
     assert no_changes["output_rows"] == 4 and no_changes["verified_cells"] == 40
-    assert json.loads((output.parent / "review.json").read_bytes())["differences"] == {}
+    no_changes_review = json.loads((output.parent / "review.json").read_bytes())
+    assert no_changes_review["differences"] == {} and no_changes_review["carried_forward"] == []
     verify_result(output, [(rid, name, qty, price, f"=C{n}*D{n}", note)
                            for n, (rid, name, qty, price, note) in enumerate(BASELINE, 2)],
                   [(r[0], "baseline", n, "unchanged") for n, r in enumerate(BASELINE, 2)])
@@ -159,6 +166,32 @@ def verify_continuity(folder, baseline, prior_output, negatives):
     return {"next_period": continuation, "identical_separate_files": no_changes}
 
 
+def verify_review_guards(folder, apply, review, negatives):
+    denied = folder / "modified-review-output.xlsx"
+    for case, expected_error in (
+        ("modified_record_description", "stale, changed or unconfirmed"),
+        ("modified_carry_forward_detail", "stale, changed or unconfirmed"),
+        ("previous_review_format", "Run inspect again"),
+    ):
+        original = json.loads(review.read_bytes())
+        if case == "modified_record_description":
+            original["differences"]["ST-100"]["description"]["submission"] = "Incorrect name"
+        elif case == "modified_carry_forward_detail":
+            original["carried_forward"][0]["baseline_row"] = 5
+        else:
+            original["format"] = 1
+            del original["carried_forward"]
+            for item in original["differences"].values():
+                del item["description"]
+        del original["review_id"]
+        original["review_id"] = sha256(json_bytes(original)).hexdigest()
+        replacement = folder / f"{case}.json"
+        replacement.write_bytes(json_bytes(original))
+        run_cli([*apply[:4], replacement, *apply[5:8], original["review_id"], "--output", denied], expected_error)
+        assert not denied.exists()
+        negatives.append(case)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="A new output directory")
@@ -180,6 +213,20 @@ def main():
     inspected = run_cli(inspect)
     inspect_seconds = perf_counter() - started
     assert inspected["counts"] == {"changed": 2, "new": 2, "unchanged": 1 + len(extras), "carried_forward": 1}
+    details = json.loads(review.read_bytes())
+    differences = details["differences"]
+    assert differences["ST-100"]["description"] == {"baseline": "Packing tape", "submission": "Packing tape"}
+    assert differences["ST-100"]["fields"] == {"Quantity": {"baseline": 12, "submission": 14}}
+    assert differences["ST-101"]["fields"] == {
+        "Quantity": {"baseline": 8, "submission": 9},
+        "Note": {"baseline": "Retain the prior count", "submission": None},
+    }
+    assert differences["ST-104"]["description"] == {"baseline": None, "submission": "Cable ties"}
+    assert details["carried_forward"] == [
+        {"record_id": "ST-102", "description": "Safety labels", "baseline_row": 4}
+    ]
+    assert details["counts"]["carried_forward"] == len(details["carried_forward"])
+    assert differences.keys() == DECISIONS.keys()
     decisions.write_bytes(json_bytes(DECISIONS))
     apply = ["apply", baseline, submission, "--review", review, "--decisions", decisions,
              "--confirm", inspected["review_id"], "--output", output]
@@ -225,6 +272,7 @@ def main():
         assert published["output_sha256"] == sha256(output.read_bytes()).hexdigest()
         negatives.append("existing_output_unchanged")
         continuity = verify_continuity(folder, baseline, output, negatives)
+        verify_review_guards(folder, apply, review, negatives)
     result = {"counts": inspected["counts"], "output_rows": published["output_rows"],
               "verified_cells": published["verified_cells"], "negative_cases": negatives,
               "seconds": {label: round(value, 3) for label, value in (

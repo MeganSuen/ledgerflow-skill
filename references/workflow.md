@@ -17,7 +17,11 @@ From the skill directory, use the Python environment with the pinned requirement
 python scripts/reconcile.py inspect baseline.xlsx submission.xlsx --review review.json
 ```
 
-Review the `counts` and `differences` objects. Each change lists its workbook row numbers and the prior and current field values. Keep the full review ID from the command. The review holds the source fingerprints and must match a fresh comparison at apply time.
+Review format 2 includes `counts`, `differences`, and `carried_forward`. Each difference is keyed by exact Record ID and lists both descriptions and source row numbers. A new record has `null` for its baseline description and row. The `fields` object lists only field changes or, for a new record, the submitted fields. Use descriptions to help the user identify records and clarify ambiguous names with the ID or source row.
+
+Each `carried_forward` entry lists the Record ID, description and baseline row. Report these records to the user without adding them to the decisions. For a large review, point to the full review file alongside a summary.
+
+Keep the full review ID from the command. The input fingerprints and all review details must match a fresh comparison at apply time. Run `inspect` again for an earlier review format and get approval for the new review.
 
 | Difference | Supported choices |
 | --- | --- |
@@ -26,7 +30,7 @@ Review the `counts` and `differences` objects. Each change lists its workbook ro
 | Baseline-only ID | Automatically carried forward. No decision entry. |
 | Unchanged ID | Retained from the baseline. No decision entry. |
 
-Once the user has confirmed the precise choices and approved publication, store them as a JSON object such as [the example decisions](../examples/decisions.json). Then run the following with the current review ID.
+Choices apply to whole rows. If the user asks to take some fields from each input, explain the supported choices and ask which whole row to keep. Once the user has confirmed the precise choices and approved publication, store them as a JSON object keyed by Record ID. Then run the following with the current review ID.
 
 ```sh
 python scripts/reconcile.py apply baseline.xlsx submission.xlsx \
