@@ -1,6 +1,7 @@
 ---
 name: ledgerflow-skill
 description: Reconcile monthly .xlsx ledgers with stable record IDs, compare a prior baseline with a current submission, review proposed changes in plain language, and publish a verified cumulative workbook. Use for routine office reconciliations where omissions must carry forward and changes require confirmation.
+license: MIT
 compatibility: Requires Python 3.10+ and openpyxl 3.1.5. The command-line workflow was tested on macOS arm64 with Python 3.12. Publishing requires a local filesystem that supports hard links.
 ---
 

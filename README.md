@@ -24,7 +24,7 @@ The agent interprets the request, explains the differences and records the user'
 
 ## Quick Start
 
-Clone the repository with an account that has access. Use Python 3.10 or later.
+Clone the repository and use Python 3.10 or later.
 
 ```sh
 git clone https://github.com/MeganSuen/ledgerflow-skill.git
@@ -87,7 +87,7 @@ See the [input format and workflow guide](references/workflow.md) for supported 
 
 ## License
 
-This private review version has no project license yet. The license will be selected after publication rights are confirmed.
+LedgerFlow is licensed under the [MIT License](LICENSE). Copyright (c) 2026 Megan Suen.
 
 ### Third-party dependencies
 

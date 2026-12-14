@@ -24,7 +24,7 @@ Agent 负责理解请求、解释差异并记录用户选择。Python 程序负�
 
 ## 快速开始
 
-使用具有仓库访问权限的账号克隆仓库。需要 Python 3.10 或更高版本。
+克隆仓库并使用 Python 3.10 或更高版本。
 
 ```sh
 git clone https://github.com/MeganSuen/ledgerflow-skill.git
@@ -87,7 +87,7 @@ LedgerFlow 采用标准化的六列 Excel 台账结构，通过稳定且区分�
 
 ## 许可证
 
-当前为私有审阅版本，项目尚未选定许可证。公开发布权利确认后再确定许可。
+LedgerFlow 采用 [MIT 许可证](LICENSE)。Copyright (c) 2026 Megan Suen。
 
 ### 第三方依赖
 
