@@ -1,0 +1,6 @@
+{
+  "ST-100": "use_submission",
+  "ST-101": "keep_baseline",
+  "ST-104": "include",
+  "ST-105": "skip"
+}

@@ -1,0 +1,47 @@
+{
+  "environment": {
+    "et-xmlfile": "2.0.0",
+    "openpyxl": "3.1.5",
+    "os": "macOS arm64",
+    "python": "3.12.16"
+  },
+  "example": {
+    "counts": {
+      "carried_forward": 1,
+      "changed": 2,
+      "new": 2,
+      "unchanged": 1
+    },
+    "negative_cases": [
+      "wrong_review_id",
+      "changed_source_after_review",
+      "incomplete_decisions",
+      "duplicate_record_id",
+      "unsupported_formula",
+      "existing_output_unchanged"
+    ],
+    "output_rows": 5,
+    "seconds": {
+      "apply_and_reopen": 0.106,
+      "independent_reopen": 0.003,
+      "inspect": 0.101
+    },
+    "verified_cells": 50
+  },
+  "scale_5000_baseline_rows": {
+    "counts": {
+      "carried_forward": 1,
+      "changed": 2,
+      "new": 2,
+      "unchanged": 4997
+    },
+    "negative_cases": [],
+    "output_rows": 5001,
+    "seconds": {
+      "apply_and_reopen": 0.632,
+      "independent_reopen": 0.134,
+      "inspect": 0.33
+    },
+    "verified_cells": 50010
+  }
+}
