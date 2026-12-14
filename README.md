@@ -4,7 +4,7 @@
 
 ## Overview
 
-LedgerFlow is an Agent Skill for recurring business reporting and ledger review across organizations with multi-level management structures. It integrates cross-period reconciliation, discrepancy review, human decision-making, and cumulative workbook generation into a structured natural-language workflow, reducing repetitive manual review while preserving historical records, consistent handling rules, and traceable results.
+LedgerFlow is an Agent Skill for recurring reporting and review across headquarters and subordinate business units. It supports batch reconciliation of thousands of ledger records, structured discrepancy review, human-guided resolution, and traceable cumulative workbook generation. It translates management requirements into a repeatable AI-assisted workflow, reducing manual review effort and improving consistency across reporting cycles.
 
 ### Motivation
 
@@ -52,11 +52,16 @@ For your own ledgers, use the [input format and command guide](references/workfl
 
 The `Sources` sheet covers one reconciliation cycle. Keep both input workbooks, the review, decisions and the output together if you need to trace a result later.
 
-## Example Workflow
+## Enterprise Reporting Workflow
 
-The example workbooks demonstrate discrepancy review, historical record retention, confirmed record updates, and cumulative workbook generation with source references.
+LedgerFlow supports recurring reporting and review workflows across multiple business units. The included enterprise reporting case demonstrates batch reconciliation, discrepancy resolution, historical record retention, and cumulative workbook generation with row-level provenance.
 
-[Prior workbook](assets/example/baseline.xlsx) · [Current workbook](assets/example/submission.xlsx) · [Example decisions](examples/decisions.json) · [Reconciled workbook](examples/clean.xlsx)
+- [Prior-period cumulative ledger](examples/enterprise-reporting/baseline.xlsx)
+- [Current-period reporting submission](examples/enterprise-reporting/submission.xlsx)
+- [Discrepancy review](examples/enterprise-reporting/review.json)
+- [Review decisions](examples/enterprise-reporting/decisions.json)
+- [Final cumulative ledger](examples/enterprise-reporting/reconciled.xlsx)
+- [Case walkthrough](examples/enterprise-reporting/README.md)
 
 ## Validation
 

@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-LedgerFlow 是面向多层级组织周期性业务报送与审核场景的 Agent Skill。通过自然语言交互，将跨月台账核对、业务差异审核、人工处理决策及累计台账生成整合为标准化工作流，在减少重复人工核对的同时，保障历史数据完整性、管理口径一致性与处理结果的可追溯性。
+LedgerFlow 是面向总部与下级机构周期性业务报送与审核的 Agent Skill，支持数千条台账记录的批量核对、差异审核、人工处理决策及可追溯累计台账生成。它将管理要求转化为可持续复用的 AI 工作流，降低重复审核成本，提升跨期业务管理的一致性。
 
 ### 业务背景与设计动机
 
@@ -52,11 +52,16 @@ python3 -m venv .venv
 
 `Sources` 表记录本次核对周期的来源。如需日后追溯，建议共同保存两份输入、审核文件、决策文件和输出工作簿。
 
-## 使用示例
+## 企业业务应用案例
 
-示例文件展示从周期性业务报送、差异审核、历史记录承接及处理意见确认，到生成可追溯累计台账的完整流程。
+LedgerFlow 支持多经营单位周期性报送与审核场景。通过完整的企业业务案例，展示数千条台账记录的批量核对、差异处理、历史数据承接及可追溯累计台账生成。
 
-[上期台账](assets/example/baseline.xlsx) · [本期报送表](assets/example/submission.xlsx) · [审核决策示例](examples/decisions.json) · [核对后累计台账](examples/clean.xlsx)
+- [上期累计台账](examples/enterprise-reporting/baseline.xlsx)
+- [本期业务报送表](examples/enterprise-reporting/submission.xlsx)
+- [差异审核明细](examples/enterprise-reporting/review.json)
+- [审核处理决定](examples/enterprise-reporting/decisions.json)
+- [最终累计台账](examples/enterprise-reporting/reconciled.xlsx)
+- [案例试用说明](examples/enterprise-reporting/README.md)
 
 ## 验证
 
